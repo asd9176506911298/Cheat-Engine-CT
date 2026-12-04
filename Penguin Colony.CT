@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="utf-8"?>
+<CheatTable CheatEngineTableVersion="46">
+  <CheatEntries>
+    <CheatEntry>
+      <ID>1</ID>
+      <Description>"Penguin Colony 2026-12-04 Yuki.kaco"</Description>
+      <GroupHeader>1</GroupHeader>
+    </CheatEntry>
+    <CheatEntry>
+      <ID>0</ID>
+      <Description>"Init"</Description>
+      <Options moHideChildren="1"/>
+      <VariableType>Auto Assembler Script</VariableType>
+      <AssemblerScript>{$lua}
+if syntaxcheck then return end
+if (LaunchMonoDataCollector()==0) then end
+local FiveSeven = mono_findClass('', 'FiveSeven')
+local FiveSevenStatic = mono_class_getStaticFieldAddress('', FiveSeven)
+local prodDebugFlag = FiveSevenStatic + 0xA
+registerSymbol('prodDebugFlag',prodDebugFlag,false);
+
+[ENABLE]
+[DISABLE]
+
+</AssemblerScript>
+      <CheatEntries>
+        <CheatEntry>
+          <ID>2</ID>
+          <Description>"prodDebug"</Description>
+          <VariableType>Auto Assembler Script</VariableType>
+          <AssemblerScript>[ENABLE]
+prodDebugFlag:
+  db 1
+ 
+[DISABLE]
+prodDebugFlag:
+  db 0
+</AssemblerScript>
+        </CheatEntry>
+        <CheatEntry>
+          <ID>4</ID>
+          <Description>"IsDebugBuild"</Description>
+          <VariableType>Auto Assembler Script</VariableType>
+          <AssemblerScript>[ENABLE]
+alloc(isDebugModebkp,7)
+registersymbol(isDebugModebkp)
+
+isDebugModebkp:
+readmem(UnityEngine.Debug:get_isDebugBuild,7)
+
+UnityEngine.Debug:get_isDebugBuild:
+xor rax,rax
+inc rax
+ret
+ 
+[DISABLE]
+UnityEngine.Debug:get_isDebugBuild:
+readmem(isDebugModebkp,7)
+</AssemblerScript>
+        </CheatEntry>
+      </CheatEntries>
+    </CheatEntry>
+  </CheatEntries>
+  <UserdefinedSymbols/>
+</CheatTable>
