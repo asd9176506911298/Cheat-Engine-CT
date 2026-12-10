@@ -1,0 +1,116 @@
+<?xml version="1.0" encoding="utf-8"?>
+<CheatTable CheatEngineTableVersion="46">
+  <CheatEntries>
+    <CheatEntry>
+      <ID>5</ID>
+      <Description>"Entropy 2026-12-10 Yuki.kaco"</Description>
+      <GroupHeader>1</GroupHeader>
+    </CheatEntry>
+    <CheatEntry>
+      <ID>1</ID>
+      <Description>"Init"</Description>
+      <Options moHideChildren="1" moActivateChildrenAsWell="1"/>
+      <VariableType>Auto Assembler Script</VariableType>
+      <AssemblerScript>{$lua}
+[ENABLE]
+if syntaxcheck then return end
+if LaunchMonoDataCollector() == 0 then
+  print("LaunchMonoDataCollector failed")
+  return
+end
+
+-- 依實際 Namespace / Class / Method 調整
+local methodId = mono_findMethod("", "GameManager", "Update")
+if methodId == nil or methodId == 0 then
+  print("Method not found")
+  return
+end
+
+local addr = mono_compile_method(methodId)
+if addr == nil or addr == 0 then
+  print("mono_compile_method failed")
+  return
+end
+
+unregisterSymbol("GameManagerUpdateAddr")
+registerSymbol("GameManagerUpdateAddr", addr, true)
+-- print(string.format("GameManager:Update -&gt; %X", addr))
+
+[DISABLE]
+if syntaxcheck then return end
+unregisterSymbol("GameManagerUpdateAddr")
+</AssemblerScript>
+      <CheatEntries>
+        <CheatEntry>
+          <ID>0</ID>
+          <Description>"GetGameManager"</Description>
+          <VariableType>Auto Assembler Script</VariableType>
+          <AssemblerScript>[ENABLE]
+alloc(newmem,2048,GameManager:Update)
+alloc(GameManagerInstance,8)
+alloc(GameManagerUpdatebkp,8)
+registersymbol(GameManagerInstance)
+registersymbol(GameManagerUpdatebkp)
+label(returnhere)
+label(originalcode)
+label(exit)
+
+GameManagerUpdatebkp:
+readmem(GameManagerUpdateAddr,8)
+
+newmem:
+mov [GameManagerInstance],rcx
+
+originalcode:
+push rbp
+mov rbp,rsp
+sub rsp,60
+
+exit:
+jmp returnhere
+
+GameManagerUpdateAddr:
+jmp newmem
+nop 3
+returnhere:
+
+[DISABLE]
+GameManagerUpdateAddr:
+readmem(GameManagerUpdatebkp,8)
+
+unregistersymbol(*)
+dealloc(*)
+
+</AssemblerScript>
+          <CheatEntries>
+            <CheatEntry>
+              <ID>2</ID>
+              <Description>"GameManager"</Description>
+              <ShowAsHex>1</ShowAsHex>
+              <ShowAsSigned>0</ShowAsSigned>
+              <VariableType>8 Bytes</VariableType>
+              <Address>[GameManagerInstance]</Address>
+              <CheatEntries>
+                <CheatEntry>
+                  <ID>3</ID>
+                  <Description>"debugBuild"</Description>
+                  <ShowAsSigned>0</ShowAsSigned>
+                  <VariableType>Byte</VariableType>
+                  <Address>+168</Address>
+                </CheatEntry>
+                <CheatEntry>
+                  <ID>4</ID>
+                  <Description>"debugMode"</Description>
+                  <ShowAsSigned>0</ShowAsSigned>
+                  <VariableType>Byte</VariableType>
+                  <Address>+19D</Address>
+                </CheatEntry>
+              </CheatEntries>
+            </CheatEntry>
+          </CheatEntries>
+        </CheatEntry>
+      </CheatEntries>
+    </CheatEntry>
+  </CheatEntries>
+  <UserdefinedSymbols/>
+</CheatTable>
