@@ -5,6 +5,10 @@ Notes on the built-in developer cheats, the debug Quickstart screen, and the que
 > **Spoiler warning:** the quest section describes story events, including the main quest's ending.
 > For single-player testing and personal use only.
 
+## Entropy-DevTools
+- More powerful and stable
+- https://github.com/asd9176506911298/Entropy-DevTools
+
 ## Table of Contents
 
 - [Prerequisite](#prerequisite)
