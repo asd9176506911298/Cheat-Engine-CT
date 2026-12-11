@@ -42,7 +42,7 @@ These work only while `cheatsOn` is true.
 
 | Key | Function | Notes |
 |---|---|---|
-| `1` | Free camera | Toggles FreeCam. |
+| `1` | Free camera | Toggles FreeCam. Can't Move Need Use BepinEx Version|
 | `3` | Battle suspend | Only during the battle **input phase**. Saves, then quits to the title screen. Loading the save resumes the battle. |
 | `4` | Fast movement | Toggles "Go real fast!!!". |
 | `5` | Warp menu | Only in the Field state. |
