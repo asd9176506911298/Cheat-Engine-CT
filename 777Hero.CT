@@ -1,0 +1,173 @@
+<?xml version="1.0" encoding="utf-8"?>
+<CheatTable CheatEngineTableVersion="45">
+  <CheatEntries>
+    <CheatEntry>
+      <ID>1</ID>
+      <Description>"Game values (load a save first)"</Description>
+      <VariableType>Auto Assembler Script</VariableType>
+      <AssemblerScript>[ENABLE]
+{$lua}
+if syntaxcheck then return end
+local CHILDREN, NAME, MEMBERS, VARIANT = 0x248, 0x190, 0x28, 0x18
+
+local function ptr(a)
+  local p = a and readPointer(a)
+  if p and p &gt; 0x10000 and p &lt; 0x7FFFFFFFFFFF and p % 8 == 0 then return p end
+end
+
+-- StringName -&gt; String (UTF-32) at +8
+local function stringName(sn)
+  local p = sn and ptr(sn + 8)
+  if not p then return nil end
+  local t = {}
+  for i = 0, 127 do
+    local c = readInteger(p + i * 4)
+    if not c or c &lt; 0 or c &gt; 0x10FFFF then return nil end
+    if c == 0 then break end
+    t[#t + 1] = utf8.char(c)
+  end
+  return table.concat(t)
+end
+
+local function allNodes(start)
+  local queue, seen, head = {start}, {[start] = true}, 1
+  while queue[head] and head &lt;= 20000 do
+    local n = queue[head]
+    head = head + 1
+    local data = ptr(n + CHILDREN)
+    for i = 0, data and 4095 or -1 do
+      local c = ptr(data + i * 8)
+      local name = c and stringName(ptr(c + NAME))
+      if not name or name == "" then break end
+      if not seen[c] then
+        seen[c] = true
+        queue[#queue + 1] = c
+      end
+    end
+  end
+  return queue
+end
+
+local function scriptInstance(node)
+  for off = 0x18, 0x180, 8 do
+    local si = ptr(node + off)
+    if si and ptr(si + 0x10) == node and ptr(si + 0x18) then return si end
+  end
+end
+
+-- GDScript.member_indices: linked list of {next, prev, StringName, index}
+local cache = {}
+local function memberIndices(script)
+  if cache[script] then return cache[script] end
+  local best, bestCount = {}, 0
+  for off = 0x80, 0x1000, 8 do
+    local e = ptr(script + off)
+    if e and readPointer(e + 8) == 0 then
+      local map, seen, count = {}, {}, 0
+      while e and not seen[e] do
+        seen[e] = true
+        local name = stringName(ptr(e + 0x10))
+        local idx = readInteger(e + 0x18)
+        if not name or not idx or idx &lt; 0 or idx &gt;= 5000 then break end
+        map[name], count = idx, count + 1
+        e = ptr(e)
+      end
+      if count &gt; bestCount then best, bestCount = map, count end
+    end
+  end
+  cache[script] = best
+  return best
+end
+
+-- Find the SceneTree singleton via Node::queue_free
+local function findSceneTree()
+  local ins = AOBScanModuleUnique("777Hero.exe",
+    "48 8B 0D ?? ?? ?? ?? 48 85 C9 74 ?? 48 83 C4 ?? 5F 5E E9 ?? ?? ?? ?? 48 8D 05", "+X")
+  if not ins then return nil end
+  -- RIP-relative: global = next instruction + signed disp32
+  local global = ins + 7 + readInteger(ins + 3, true)
+  unregisterSymbol("pSceneTree")
+  registerSymbol("pSceneTree", global)
+  print(string.format("pSceneTree = %X", global))
+  return ptr(global)
+end
+
+local base = findSceneTree()
+if not base then error("SceneTree not found. Signature scan failed.") end
+
+local objects = {}
+for _, node in ipairs(allNodes(base)) do
+  local si = scriptInstance(node)
+  local data = si and ptr(si + MEMBERS)
+  if data then
+    objects[#objects + 1] = {data = data, map = memberIndices(ptr(si + 0x18))}
+  end
+end
+
+-- Identify a script by two of its member names
+local function find(a, b)
+  for _, o in ipairs(objects) do
+    if o.map[a] and o.map[b] then return o end
+  end
+end
+
+local function newRecord(desc, parent)
+  local r = getAddressList().createMemoryRecord()
+  r.Description = desc
+  r.appendToEntry(parent)
+  return r
+end
+
+local function addValue(obj, name, desc, parent)
+  if not obj or not obj.map[name] then
+    print("Not found: " .. name)
+    return
+  end
+  local v = obj.data + obj.map[name] * VARIANT
+  local vt = ({[1] = vtByte, [2] = vtQword, [3] = vtDouble})[readInteger(v)] -- bool, int, float
+  if not vt then return end
+  local r = newRecord(desc, parent)
+  r.Address = string.format("%X", v + 8)
+  r.Type = vt
+end
+
+local board = find("_soul", "shots_per_second")
+if not board then error("Game board not found. Load a save first.") end
+
+local common = newRecord("Common values (double-click Value to edit, tick to freeze)", memrec)
+common.IsGroupHeader = true
+addValue(board, "_soul", "Souls", common)
+addValue(find("points", "_points_label"), "points", "Skill points", common)
+addValue(find("shards", "auto_dismantle"), "shards", "Research shards", common)
+addValue(find("_fragments", "_bag_reel"), "_fragments", "Equipment fragments", common)
+addValue(find("_fragments", "_boxes"), "_fragments", "Relic fragments", common)
+addValue(board, "damage_per_shot", "Base damage per hit", common)
+addValue(board, "shots_per_second", "Shots per second", common)
+addValue(board, "shot_cost", "Soul cost per shot", common)
+addValue(board, "entry_refund", "Soul refund per entry", common)
+addValue(board, "claim_exchange_rate", "Exchange rate (souls per ball)", common)
+addValue(board, "max_holds", "Max holds", common)
+addValue(board, "win_denominator_reduction", "Jackpot denominator reduction", common)
+addValue(board, "draw_speed_reduction", "Draw time reduction (seconds)", common)
+
+local group = newRecord("All PachinkoArea variables (advanced)", memrec)
+group.IsGroupHeader = true
+local names = {}
+for name in pairs(board.map) do names[#names + 1] = name end
+table.sort(names)
+for _, name in ipairs(names) do addValue(board, name, name, group) end
+group.Options = "[moHideChildren]"
+{$asm}
+[DISABLE]
+{$lua}
+if syntaxcheck then return end
+while memrec.Count &gt; 0 do
+  local r = memrec.Child[0]
+  pcall(function() r.Active = false end)
+  r.destroy()
+end
+{$asm}
+</AssemblerScript>
+    </CheatEntry>
+  </CheatEntries>
+</CheatTable>
