@@ -161,16 +161,70 @@ local function members(obj)
 end
 
 ---------------------------------------------------------------- Search
-local function sceneNodes()
-  local tree = readPtr(base + RVA_TREE)
+-- Instructions that compare against the global SceneTree pointer: cmp [rip+disp32], x
+-- The displacement is at +3 and is relative to the next instruction (match + size).
+local TREE_SIGNATURES = {
+  { name = "signature 1", size = 8, aob = "48 83 3D ?? ?? ?? ?? ?? 0F 84 ?? ?? ?? ?? 0F 28 05" },
+  { name = "signature 2", size = 7, aob = "48 39 3D ?? ?? ?? ?? 0F 84" },
+}
+local treeSlot -- address of the SceneTree pointer, cached until it stops working
+
+local function findRoot(slot)
+  local tree = slot &gt;= base and slot &lt; modEnd and readPtr(slot)
   if not tree then return nil end
-  local root
   for off = 0, 0x800, 8 do
     local p = readPtr(tree + off)
     local d = p and readPtr(p + OFF_NAME)
-    local s = d and readPtr(d + OFF_STR)
-    if s and readU32String(s) == "root" then root = p break end
+    local str = d and readPtr(d + OFF_STR)
+    if str and readU32String(str) == "root" then return p end
   end
+  return nil
+end
+
+local function scanSignature(sig)
+  local found = AOBScan and AOBScan(sig.aob, "+X-C-W")
+  if not found then return nil end
+  local slot, root
+  local tried = {}
+  for i = 0, found.Count - 1 do
+    local at = tonumber(found[i], 16)
+    if at and at &gt;= base and at &lt; modEnd then
+      local disp = readInteger(at + 3) &amp; 0xFFFFFFFF
+      if disp &gt;= 0x80000000 then disp = disp - 0x100000000 end
+      local candidate = at + sig.size + disp
+      if not tried[candidate] then
+        tried[candidate] = true
+        root = findRoot(candidate) -- only the real SceneTree has a child named "root"
+        if root then slot = candidate break end
+      end
+    end
+  end
+  found.destroy()
+  return slot, root
+end
+
+local function findSceneRoot()
+  local root = treeSlot and findRoot(treeSlot)
+  if root then return root end
+
+  local how
+  for _, sig in ipairs(TREE_SIGNATURES) do
+    treeSlot, root = scanSignature(sig)
+    if root then how = sig.name break end
+  end
+  if not root then
+    -- last resort: the fixed offset of game build 4.7.2.stable.official.ed1daf0bf
+    root = findRoot(base + RVA_TREE)
+    if root then treeSlot, how = base + RVA_TREE, "fixed offset" end
+  end
+  if root then
+    print(string.format("SceneTree at %s+%X (%s)", MODULE, treeSlot - base, how))
+  end
+  return root
+end
+
+local function sceneNodes()
+  local root = findSceneRoot()
   if not root then return nil end
 
   local nodes, i = { root }, 1
