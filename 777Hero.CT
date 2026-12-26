@@ -1,6 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
-<CheatTable CheatEngineTableVersion="45">
+<CheatTable CheatEngineTableVersion="46">
   <CheatEntries>
+    <CheatEntry>
+      <ID>2</ID>
+      <Description>"777 HERO ~The One Who Defies Time~ 2026-12-25 Yuki.kaco"</Description>
+      <GroupHeader>1</GroupHeader>
+    </CheatEntry>
     <CheatEntry>
       <ID>1</ID>
       <Description>"Game values (load a save first)"</Description>
@@ -170,4 +175,5 @@ end
 </AssemblerScript>
     </CheatEntry>
   </CheatEntries>
+  <UserdefinedSymbols/>
 </CheatTable>
